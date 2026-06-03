@@ -1,0 +1,556 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum RoleName {
+  CONSUMER
+  DESIGNER
+  SEAMSTRESS
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BANNED
+}
+
+enum ProductCategory {
+  JACKET
+  SHIRT
+  DRESS
+  PANTS
+  SHOES
+  ACCESSORY
+  OTHER
+}
+
+enum ProductCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum ProductStatus {
+  ACTIVE
+  SOLD
+  PAUSED
+  REMOVED
+}
+
+enum SwipeActionType {
+  LIKE
+  PASS
+}
+
+enum MatchStatus {
+  ACTIVE
+  CONVERTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ConversationType {
+  DIRECT
+  PROJECT
+}
+
+enum MessageType {
+  TEXT
+  MEDIA
+  SYSTEM
+}
+
+enum AttachmentType {
+  IMAGE
+  DOCUMENT
+  VIDEO
+  AUDIO
+}
+
+enum ProjectStatus {
+  PENDING_ACCEPTANCE
+  ACCEPTED
+  IN_PROGRESS
+  PENDING_REVIEW
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum TransactionType {
+  EARNED
+  REDEEMED
+  DONATED
+  EXPIRED
+}
+
+enum RewardType {
+  DISCOUNT_PERCENT
+  DISCOUNT_FIXED
+  DONATION
+  FREE_SERVICE
+  BADGE
+}
+
+enum RewardStatus {
+  ACTIVE
+  INACTIVE
+  SOLD_OUT
+}
+
+enum RedemptionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum NotificationType {
+  MATCH
+  MESSAGE
+  PROJECT_STATUS
+  GREEN_POINT
+  SYSTEM
+}
+
+// ─── MODELS ──────────────────────────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  name         String
+  status       UserStatus @default(ACTIVE)
+  avatarId     String?    @unique
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  avatar               Image?                    @relation("UserAvatar", fields: [avatarId], references: [id])
+  uploadedImages       Image[]                   @relation("UploadedImages")
+  roles                UserRole[]
+  profile              Profile?
+  addresses            Address[]
+  products             Product[]
+  actorSwipes          Swipe[]                   @relation("SwipeActor")
+  targetSwipes         Swipe[]                   @relation("SwipeTargetUser")
+  consumerMatches      Match[]                   @relation("ConsumerMatches")
+  professionalMatches  Match[]                   @relation("ProfessionalMatches")
+  conversations        ConversationParticipant[]
+  sentMessages         Message[]
+  uploadedAttachments  MessageAttachment[]
+  consumerProjects     TransformationProject[]   @relation("ConsumerProjects")
+  professionalProjects TransformationProject[]   @relation("ProfessionalProjects")
+  favorites            Favorite[]                @relation("UserFavorites")
+  favoritedBy          Favorite[]                @relation("FavoriteProfessional")
+  greenPoints          GreenPointTransaction[]
+  redemptions          RewardRedemption[]
+  notifications        Notification[]
+  refreshTokens        RefreshToken[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        RoleName @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  userRoles UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Profile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  bio           String?
+  phone         String?
+  specialties   String[]
+  portfolioUrl  String?
+  priceRangeMin Decimal? @db.Decimal(10, 2)
+  priceRangeMax Decimal? @db.Decimal(10, 2)
+  rating        Decimal? @db.Decimal(3, 2)
+  ratingCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Address {
+  id           String   @id @default(uuid())
+  userId       String
+  label        String?
+  street       String
+  number       String
+  complement   String?
+  neighborhood String
+  city         String
+  state        String   @db.VarChar(2)
+  zipCode      String   @db.VarChar(9)
+  latitude     Decimal? @db.Decimal(10, 8)
+  longitude    Decimal? @db.Decimal(11, 8)
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// Imagens com relacionamentos explícitos — sem polimorfismo
+// Exatamente uma FK não-nula por registro (validado na camada de serviço)
+model Image {
+  id           String   @id @default(uuid())
+  url          String
+  storageKey   String   @unique
+  altText      String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  order        Int      @default(0)
+  uploadedById String
+  productId    String?
+  projectId    String?
+  createdAt    DateTime @default(now())
+
+  uploadedBy User                   @relation("UploadedImages", fields: [uploadedById], references: [id])
+  userAvatar User?                  @relation("UserAvatar")
+  product    Product?               @relation("ProductImages", fields: [productId], references: [id], onDelete: Cascade)
+  project    TransformationProject? @relation("ProjectImages", fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([projectId])
+  @@map("images")
+}
+
+model Product {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  price       Decimal          @db.Decimal(10, 2)
+  category    ProductCategory
+  condition   ProductCondition
+  status      ProductStatus    @default(ACTIVE)
+  ownerId     String
+  addressId   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  owner              User                    @relation(fields: [ownerId], references: [id])
+  address            Address?                @relation(fields: [addressId], references: [id])
+  images             Image[]                 @relation("ProductImages")
+  professionalSwipes Swipe[]                 @relation("SwipeTargetProduct")
+  contextSwipes      Swipe[]                 @relation("SwipeForProduct")
+  matches            Match[]
+  projects           TransformationProject[]
+  favorites          Favorite[]              @relation("FavoriteProduct")
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([category])
+  @@map("products")
+}
+
+// Swipe: ação individual de like/pass
+// targetProductId → professional swipando em uma peça
+// targetUserId    → consumer swipando em um profissional
+// forProductId    → em qual peça do consumer este swipe se aplica
+model Swipe {
+  id              String          @id @default(uuid())
+  actorId         String
+  targetProductId String?
+  targetUserId    String?
+  forProductId    String?
+  action          SwipeActionType
+  createdAt       DateTime        @default(now())
+
+  actor         User     @relation("SwipeActor", fields: [actorId], references: [id])
+  targetProduct Product? @relation("SwipeTargetProduct", fields: [targetProductId], references: [id])
+  targetUser    User?    @relation("SwipeTargetUser", fields: [targetUserId], references: [id])
+  forProduct    Product? @relation("SwipeForProduct", fields: [forProductId], references: [id])
+
+  professionalMatch Match? @relation("ProfessionalSwipe")
+  consumerMatch     Match? @relation("ConsumerSwipe")
+
+  @@unique([actorId, targetProductId])
+  @@unique([actorId, targetUserId, forProductId])
+  @@map("swipes")
+}
+
+// Match produto-cêntrico: sempre referencia um Product específico
+model Match {
+  id                  String      @id @default(uuid())
+  productId           String
+  consumerId          String
+  professionalId      String
+  professionalSwipeId String      @unique
+  consumerSwipeId     String      @unique
+  status              MatchStatus @default(ACTIVE)
+  conversationId      String?     @unique
+  projectId           String?     @unique
+  matchedAt           DateTime    @default(now())
+  expiresAt           DateTime?
+  createdAt           DateTime    @default(now())
+
+  product           Product                @relation(fields: [productId], references: [id])
+  consumer          User                   @relation("ConsumerMatches", fields: [consumerId], references: [id])
+  professional      User                   @relation("ProfessionalMatches", fields: [professionalId], references: [id])
+  professionalSwipe Swipe                  @relation("ProfessionalSwipe", fields: [professionalSwipeId], references: [id])
+  consumerSwipe     Swipe                  @relation("ConsumerSwipe", fields: [consumerSwipeId], references: [id])
+  conversation      Conversation?          @relation(fields: [conversationId], references: [id])
+  project           TransformationProject? @relation(fields: [projectId], references: [id])
+
+  @@unique([productId, consumerId, professionalId])
+  @@index([status])
+  @@index([consumerId])
+  @@index([professionalId])
+  @@map("matches")
+}
+
+model Conversation {
+  id            String           @id @default(uuid())
+  type          ConversationType @default(DIRECT)
+  lastMessageAt DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  match        Match?
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  joinedAt       DateTime  @default(now())
+  lastReadAt     DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String      @id @default(uuid())
+  conversationId String
+  senderId       String
+  content        String?
+  type           MessageType @default(TEXT)
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                @relation(fields: [senderId], references: [id])
+  attachments  MessageAttachment[]
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("messages")
+}
+
+model MessageAttachment {
+  id               String         @id @default(uuid())
+  messageId        String
+  url              String
+  storageKey       String         @unique
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  type             AttachmentType
+  width            Int?
+  height           Int?
+  duration         Int?
+  thumbnailUrl     String?
+  uploadedById     String
+  createdAt        DateTime       @default(now())
+
+  message    Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+model TransformationProject {
+  id             String        @id @default(uuid())
+  productId      String
+  consumerId     String
+  professionalId String
+  status         ProjectStatus @default(PENDING_ACCEPTANCE)
+  title          String
+  description    String?
+  agreedPrice    Decimal?      @db.Decimal(10, 2)
+  cancelReason   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  product      Product                 @relation(fields: [productId], references: [id])
+  consumer     User                    @relation("ConsumerProjects", fields: [consumerId], references: [id])
+  professional User                    @relation("ProfessionalProjects", fields: [professionalId], references: [id])
+  images       Image[]                 @relation("ProjectImages")
+  match        Match?
+  greenPoints  GreenPointTransaction[]
+
+  @@index([consumerId])
+  @@index([professionalId])
+  @@index([status])
+  @@map("transformation_projects")
+}
+
+model Favorite {
+  id             String   @id @default(uuid())
+  userId         String
+  productId      String?
+  professionalId String?
+  createdAt      DateTime @default(now())
+
+  user         User     @relation("UserFavorites", fields: [userId], references: [id], onDelete: Cascade)
+  product      Product? @relation("FavoriteProduct", fields: [productId], references: [id], onDelete: Cascade)
+  professional User?    @relation("FavoriteProfessional", fields: [professionalId], references: [id])
+
+  @@unique([userId, productId])
+  @@unique([userId, professionalId])
+  @@map("favorites")
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  recipientId String
+  type        NotificationType
+  title       String
+  body        String
+  data        Json?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt])
+  @@map("notifications")
+}
+
+model GreenPointTransaction {
+  id           String          @id @default(uuid())
+  userId       String
+  type         TransactionType
+  amount       Int
+  balanceAfter Int
+  reason       String
+  projectId    String?
+  createdAt    DateTime        @default(now())
+
+  user       User                   @relation(fields: [userId], references: [id])
+  project    TransformationProject? @relation(fields: [projectId], references: [id])
+  redemption RewardRedemption?
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("green_point_transactions")
+}
+
+model Reward {
+  id                String       @id @default(uuid())
+  name              String
+  description       String
+  type              RewardType
+  discountPercent   Int?
+  discountFixed     Decimal?     @db.Decimal(10, 2)
+  donationPartnerId String?
+  pointsCost        Int
+  status            RewardStatus @default(ACTIVE)
+  stock             Int?
+  expiresAt         DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  donationPartner DonationPartner?   @relation(fields: [donationPartnerId], references: [id])
+  redemptions     RewardRedemption[]
+
+  @@map("rewards")
+}
+
+model RewardRedemption {
+  id                      String           @id @default(uuid())
+  userId                  String
+  rewardId                String
+  greenPointTransactionId String           @unique
+  status                  RedemptionStatus @default(PENDING)
+  redemptionCode          String?          @unique
+  usedAt                  DateTime?
+  expiresAt               DateTime?
+  redeemedAt              DateTime         @default(now())
+  createdAt               DateTime         @default(now())
+
+  user                  User                  @relation(fields: [userId], references: [id])
+  reward                Reward                @relation(fields: [rewardId], references: [id])
+  greenPointTransaction GreenPointTransaction @relation(fields: [greenPointTransactionId], references: [id])
+
+  @@index([userId])
+  @@index([rewardId])
+  @@map("reward_redemptions")
+}
+
+model DonationPartner {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  logoUrl     String?
+  website     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  rewards Reward[]
+
+  @@map("donation_partners")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  deviceInfo String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}

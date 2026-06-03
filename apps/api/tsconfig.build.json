@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "references": [
+    { "path": "../../packages/shared" },
+    { "path": "../../packages/database" }
+  ],
+  "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]
+}

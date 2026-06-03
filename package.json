@@ -1,0 +1,29 @@
+{
+  "name": "refashion-match-web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @refashion/api dev",
+    "dev:web": "pnpm --filter @refashion/web dev",
+    "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
+    "build:api": "pnpm --filter @refashion/api build",
+    "build:web": "pnpm --filter @refashion/web build",
+    "typecheck": "pnpm --filter \"./packages/*\" build && pnpm --recursive --filter \"./apps/*\" typecheck",
+    "lint": "pnpm --recursive lint",
+    "test": "pnpm --recursive test",
+    "clean": "pnpm --recursive clean",
+    "db:generate": "pnpm --filter @refashion/database db:generate",
+    "db:migrate:dev": "pnpm --filter @refashion/database db:migrate:dev",
+    "db:migrate": "pnpm --filter @refashion/database db:migrate",
+    "db:seed": "pnpm --filter @refashion/database db:seed",
+    "db:studio": "pnpm --filter @refashion/database db:studio",
+    "db:reset": "pnpm --filter @refashion/database db:reset",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
