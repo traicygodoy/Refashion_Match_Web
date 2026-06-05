@@ -1,6 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { ProductsModule } from './products/products.module';
+import { MatchesModule } from './matches/matches.module';
+import { ConversationsModule } from './conversations/conversations.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -9,10 +15,12 @@ import configuration from './config/configuration';
       load: [configuration],
       envFilePath: '.env',
     }),
-    // Feature modules são adicionados nas fases subsequentes:
-    // AuthModule, UsersModule, ProductsModule, MatchesModule,
-    // ConversationsModule, ProjectsModule, GreenPointsModule,
-    // RewardsModule, NotificationsModule, ImagesModule, AdminModule
+    PrismaModule,
+    AuthModule,
+    ProductsModule,
+    MatchesModule,
+    ConversationsModule,
+    NotificationsModule,
   ],
   controllers: [],
   providers: [],

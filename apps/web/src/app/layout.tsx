@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   description:
     'Marketplace colaborativo de moda circular que conecta consumidores, designers e costureiras.',
   keywords: ['moda circular', 'sustentabilidade', 'roupas usadas', 'marketplace'],
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({
