@@ -25,6 +25,12 @@ export interface Conversation {
   createdAt: string;
 }
 
+export interface ConversationDetail {
+  id: string;
+  type: string;
+  participants: ConversationParticipant[];
+}
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -42,6 +48,17 @@ export function useConversations() {
       api
         .get<{ data: Conversation[] }>('/conversations')
         .then((r) => r.data.data),
+  });
+}
+
+export function useConversation(id: string | null) {
+  return useQuery({
+    queryKey: ['conversation', id],
+    queryFn: () =>
+      api
+        .get<{ data: ConversationDetail }>(`/conversations/${id}`)
+        .then((r) => r.data.data),
+    enabled: !!id,
   });
 }
 
@@ -70,6 +87,21 @@ export function useSendMessage(conversationId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+  });
+}
+
+export function useCreateConversationFromMatch() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (matchId: string) =>
+      api
+        .post<{ data: { conversationId: string } }>(`/conversations/from-match/${matchId}`)
+        .then((r) => r.data.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['matches'] });
     },
   });
 }

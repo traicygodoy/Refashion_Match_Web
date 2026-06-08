@@ -45,7 +45,6 @@ export class MatchesService {
   }
 
   async swipe(userId: string, dto: SwipeDto) {
-    // Validate target exists before attempting any DB write
     if (dto.targetProductId) {
       const product = await this.prisma.product.findUnique({
         where: { id: dto.targetProductId },
@@ -62,7 +61,6 @@ export class MatchesService {
       if (!user) throw new NotFoundException('Usuário não encontrado');
     }
 
-    // Return early if swipe already exists
     const existing = await this.prisma.swipe.findFirst({
       where: {
         actorId: userId,
@@ -89,14 +87,12 @@ export class MatchesService {
 
     if (dto.action === 'LIKE') {
       if (dto.targetProductId) {
-        // Professional swiped LIKE on a product — check for consumer's reverse swipe
         matched = await this.tryCreateMatchFromProfSwipe(
           dto.targetProductId,
           userId,
           swipe.id,
         );
       } else if (dto.targetUserId && dto.forProductId) {
-        // Consumer swiped LIKE on a professional for a specific product
         matched = await this.tryCreateMatchFromConsumerSwipe(
           dto.forProductId,
           userId,
@@ -140,7 +136,6 @@ export class MatchesService {
     }));
   }
 
-  // Professional swiped LIKE on product → check if product owner has matching consumer swipe
   private async tryCreateMatchFromProfSwipe(
     productId: string,
     professionalId: string,
@@ -163,7 +158,6 @@ export class MatchesService {
       },
     });
 
-    // No reciprocal swipe yet — auto-create one so the UI reflects an instant match
     if (!consumerSwipe) {
       consumerSwipe = await this.prisma.swipe.create({
         data: {
@@ -184,7 +178,6 @@ export class MatchesService {
     );
   }
 
-  // Consumer swiped LIKE on professional for product → check if professional has matching product swipe
   private async tryCreateMatchFromConsumerSwipe(
     productId: string,
     consumerId: string,
@@ -219,19 +212,75 @@ export class MatchesService {
     const existing = await this.prisma.match.findFirst({
       where: { productId, consumerId, professionalId },
     });
-    if (existing) return true;
 
-    await this.prisma.match.create({
-      data: {
-        productId,
-        consumerId,
-        professionalId,
-        professionalSwipeId,
-        consumerSwipeId,
-        status: 'ACTIVE',
-      },
+    if (existing) {
+      // Match exists but has no conversation yet — create it
+      if (!existing.conversationId) {
+        await this.createConversationForMatch(existing.id, consumerId, professionalId);
+      }
+      return true;
+    }
+
+    // Create match and conversation atomically
+    await this.prisma.$transaction(async (tx) => {
+      const match = await tx.match.create({
+        data: {
+          productId,
+          consumerId,
+          professionalId,
+          professionalSwipeId,
+          consumerSwipeId,
+          status: 'ACTIVE',
+        },
+      });
+
+      const conversation = await tx.conversation.create({
+        data: {
+          type: 'DIRECT',
+          participants: {
+            create: [{ userId: consumerId }, { userId: professionalId }],
+          },
+        },
+      });
+
+      await tx.match.update({
+        where: { id: match.id },
+        data: { conversationId: conversation.id },
+      });
     });
 
     return true;
+  }
+
+  // Creates a conversation for an existing match that has none yet (idempotent)
+  async createConversationForMatch(
+    matchId: string,
+    consumerId: string,
+    professionalId: string,
+  ): Promise<string> {
+    return this.prisma.$transaction(async (tx) => {
+      const match = await tx.match.findUnique({
+        where: { id: matchId },
+        select: { conversationId: true },
+      });
+
+      if (match?.conversationId) return match.conversationId;
+
+      const conversation = await tx.conversation.create({
+        data: {
+          type: 'DIRECT',
+          participants: {
+            create: [{ userId: consumerId }, { userId: professionalId }],
+          },
+        },
+      });
+
+      await tx.match.update({
+        where: { id: matchId },
+        data: { conversationId: conversation.id },
+      });
+
+      return conversation.id;
+    });
   }
 }

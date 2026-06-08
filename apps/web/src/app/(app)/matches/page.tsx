@@ -2,12 +2,28 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Zap } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Zap, MessageSquare } from 'lucide-react';
 import { useMatches } from '@/hooks/use-matches';
+import { useCreateConversationFromMatch } from '@/hooks/use-conversations';
 import { formatRelativeTime } from '@/lib/utils';
 
 export default function MatchesPage() {
   const { data: matches, isLoading, isError } = useMatches();
+  const createConversation = useCreateConversationFromMatch();
+  const router = useRouter();
+
+  const handleOpenConversation = (matchId: string, conversationId?: string) => {
+    if (conversationId) {
+      router.push(`/conversations/${conversationId}`);
+      return;
+    }
+    createConversation.mutate(matchId, {
+      onSuccess: ({ conversationId: id }) => {
+        router.push(`/conversations/${id}`);
+      },
+    });
+  };
 
   return (
     <div className="px-8 py-8 max-w-2xl">
@@ -75,6 +91,7 @@ export default function MatchesPage() {
                   </div>
                 )}
               </div>
+
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-gray-800 truncate">
                   {match.product.title}
@@ -92,9 +109,20 @@ export default function MatchesPage() {
                   {match.status}
                 </span>
               </div>
-              <p className="text-xs text-gray-400 flex-shrink-0">
-                {formatRelativeTime(match.matchedAt)}
-              </p>
+
+              <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                <p className="text-xs text-gray-400">
+                  {formatRelativeTime(match.matchedAt)}
+                </p>
+                <button
+                  onClick={() => handleOpenConversation(match.id, match.conversationId)}
+                  disabled={createConversation.isPending}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-full hover:bg-primary-400 transition-colors disabled:opacity-50"
+                >
+                  <MessageSquare size={13} />
+                  {match.conversationId ? 'Abrir conversa' : 'Iniciar conversa'}
+                </button>
+              </div>
             </div>
           ))}
         </div>

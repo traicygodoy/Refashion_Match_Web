@@ -122,6 +122,49 @@ export class ConversationsService {
     };
   }
 
+  async createFromMatch(matchId: string, userId: string): Promise<{ conversationId: string }> {
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      select: { id: true, consumerId: true, professionalId: true, conversationId: true },
+    });
+
+    if (!match) throw new NotFoundException('Match não encontrado');
+
+    if (match.consumerId !== userId && match.professionalId !== userId) {
+      throw new ForbiddenException('Acesso negado ao match');
+    }
+
+    if (match.conversationId) {
+      return { conversationId: match.conversationId };
+    }
+
+    const conversationId = await this.prisma.$transaction(async (tx) => {
+      const re = await tx.match.findUnique({
+        where: { id: matchId },
+        select: { conversationId: true },
+      });
+      if (re?.conversationId) return re.conversationId;
+
+      const conversation = await tx.conversation.create({
+        data: {
+          type: 'DIRECT',
+          participants: {
+            create: [{ userId: match.consumerId }, { userId: match.professionalId }],
+          },
+        },
+      });
+
+      await tx.match.update({
+        where: { id: matchId },
+        data: { conversationId: conversation.id },
+      });
+
+      return conversation.id;
+    });
+
+    return { conversationId };
+  }
+
   async findOne(conversationId: string, userId: string) {
     const conv = await this.prisma.conversation.findUnique({
       where: { id: conversationId },

@@ -4,15 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Send } from 'lucide-react';
-import { useMessages, useSendMessage } from '@/hooks/use-conversations';
+import { useConversation, useMessages, useSendMessage } from '@/hooks/use-conversations';
 import { useAuthStore } from '@/stores/auth.store';
 import { cn, formatRelativeTime, getInitials } from '@/lib/utils';
 
 export default function ConversationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const userId = useAuthStore((s) => s.user?.id);
+  const { data: conversation } = useConversation(id);
   const { data: messages, isLoading } = useMessages(id);
   const sendMessage = useSendMessage(id);
+
+  const otherParticipant = conversation?.participants.find((p) => p.userId !== userId);
+  const headerName = otherParticipant?.name ?? 'Conversa';
   const [text, setText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -46,7 +50,7 @@ export default function ConversationDetailPage() {
         <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
           <span className="text-xs font-semibold text-primary">💬</span>
         </div>
-        <h2 className="font-semibold text-gray-800">Conversa</h2>
+        <h2 className="font-semibold text-gray-800">{headerName}</h2>
       </div>
 
       {/* Messages */}

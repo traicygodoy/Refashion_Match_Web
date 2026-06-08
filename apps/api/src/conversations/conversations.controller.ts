@@ -54,6 +54,16 @@ export class ConversationsController {
     );
   }
 
+  @Post('from-match/:matchId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cria ou retorna conversa a partir de um match' })
+  createFromMatch(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.conversationsService.createFromMatch(matchId, user.sub);
+  }
+
   @Post(':id/messages')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Envia mensagem em uma conversa' })
