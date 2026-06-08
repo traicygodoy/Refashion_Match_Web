@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import type { LoginDto } from '@refashion/shared';
 import { useLogin } from '@/hooks/use-auth';
@@ -88,7 +89,14 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-xs text-gray-400 mt-4">
+        <p className="text-center text-sm text-gray-500 mt-4">
+          Não tem conta?{' '}
+          <Link href="/register" className="text-primary font-semibold hover:underline">
+            Cadastre-se
+          </Link>
+        </p>
+
+        <p className="text-center text-xs text-gray-400 mt-2">
           Credenciais de demonstração:{' '}
           <span className="font-mono text-gray-600">demo@refashion.com</span>
         </p>

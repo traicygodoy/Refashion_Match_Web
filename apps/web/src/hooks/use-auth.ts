@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
-import type { AuthUser, LoginDto } from '@refashion/shared';
+import type { AuthUser, LoginDto, RegisterDto } from '@refashion/shared';
 
 interface NestResponse<T> {
   data: T;
@@ -23,6 +23,22 @@ export function useLogin() {
     mutationFn: (dto: LoginDto) =>
       api
         .post<NestResponse<LoginData>>('/auth/login', dto)
+        .then((r) => r.data),
+    onSuccess: (result) => {
+      setAuth(result.data.accessToken, result.data.user);
+      router.replace('/dashboard');
+    },
+  });
+}
+
+export function useRegister() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const router = useRouter();
+
+  return useMutation({
+    mutationFn: (dto: RegisterDto) =>
+      api
+        .post<NestResponse<LoginData>>('/auth/register', dto)
         .then((r) => r.data),
     onSuccess: (result) => {
       setAuth(result.data.accessToken, result.data.user);

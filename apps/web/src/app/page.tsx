@@ -94,13 +94,13 @@ export default function LandingPage() {
               Login
             </Link>
             <Link
-              href="/login"
+              href="/register"
               className="hidden sm:inline-block px-5 py-2 text-sm font-semibold bg-primary text-white rounded-full hover:bg-primary-400 transition-colors whitespace-nowrap"
             >
               Crie sua Conta
             </Link>
             <Link
-              href="/login"
+              href="/register"
               className="sm:hidden px-4 py-1.5 text-sm font-semibold bg-primary text-white rounded-full hover:bg-primary-400 transition-colors whitespace-nowrap"
             >
               Cadastrar
@@ -122,7 +122,7 @@ export default function LandingPage() {
             match de estilo.
           </p>
           <Link
-            href="/login"
+            href="/register"
             className="inline-block mt-8 px-8 py-3.5 bg-primary text-white rounded-full font-semibold text-base hover:bg-primary-400 transition-colors shadow-md shadow-primary/20"
           >
             Comece agora
@@ -175,7 +175,7 @@ export default function LandingPage() {
 
           <div className="text-center">
             <Link
-              href="/login"
+              href="/register"
               className="inline-block px-8 py-3.5 bg-primary text-white rounded-full font-semibold hover:bg-primary-400 transition-colors"
             >
               Faça Parte da Nossa Comunidade

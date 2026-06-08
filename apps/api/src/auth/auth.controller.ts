@@ -13,7 +13,7 @@ import {
   ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
-import { LoginDto, LoginSchema } from '@refashion/shared';
+import { LoginDto, LoginSchema, RegisterDto, RegisterSchema } from '@refashion/shared';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import {
@@ -33,6 +33,14 @@ export class AuthController {
   @ApiBody({ schema: { example: { email: 'user@example.com', password: '123456' } } })
   login(@Body(new ZodValidationPipe(LoginSchema)) dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Cadastro de novo usuário' })
+  @ApiBody({ schema: { example: { name: 'Maria Silva', email: 'maria@example.com', password: '123456', role: 'CONSUMER' } } })
+  register(@Body(new ZodValidationPipe(RegisterSchema)) dto: RegisterDto) {
+    return this.authService.register(dto);
   }
 
   @Get('me')
