@@ -1,14 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import type { LoginDto } from '@refashion/shared';
-import { useLogin } from '@/hooks/use-auth';
+import { useIsSlow, useLogin, useWakeApi } from '@/hooks/use-auth';
+import { DEMO_ACCOUNT } from '@/lib/demo-account';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/logo';
 
+function getErrorMessage(error: unknown) {
+  if (isAxiosError(error) && error.response?.status === 401) {
+    return 'E-mail ou senha incorretos. Confira e tente de novo.';
+  }
+  return 'Não conseguimos falar com o servidor. O problema não é a sua senha: tente de novo em instantes.';
+}
+
 export default function LoginPage() {
+  useWakeApi();
   const login = useLogin();
+  const isSlow = useIsSlow(login.isPending);
 
   const {
     register,
@@ -75,10 +86,21 @@ export default function LoginPage() {
           </div>
 
           {login.isError && (
-            <p className="text-xs text-red-500 text-center bg-red-50 rounded-lg py-2 px-3">
-              Email ou senha inválidos. Tente novamente.
+            <p
+              role="alert"
+              className="text-sm text-red-700 text-center bg-red-50 rounded-lg py-2 px-3"
+            >
+              {getErrorMessage(login.error)}
             </p>
           )}
+
+          <div role="status">
+            {isSlow && (
+              <p className="text-sm text-primary-700 text-center bg-primary-50 rounded-lg py-2 px-3">
+                Acordando o servidor. O primeiro acesso pode levar até 1 minuto.
+              </p>
+            )}
+          </div>
 
           <button
             type="submit"
@@ -87,6 +109,20 @@ export default function LoginPage() {
           >
             {login.isPending ? 'Entrando...' : 'Entrar'}
           </button>
+
+          <div className="border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              onClick={() => login.mutate(DEMO_ACCOUNT)}
+              disabled={login.isPending}
+              className="w-full py-2.5 border border-primary-500 text-primary-600 rounded-lg text-sm font-semibold hover:bg-primary-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Entrar como visitante
+            </button>
+            <p className="text-center text-xs text-gray-500 mt-2">
+              Conheça o app sem criar conta, com dados fictícios.
+            </p>
+          </div>
         </form>
 
         <p className="text-center text-sm text-gray-500 mt-4">
@@ -94,11 +130,6 @@ export default function LoginPage() {
           <Link href="/register" className="text-primary font-semibold hover:underline">
             Cadastre-se
           </Link>
-        </p>
-
-        <p className="text-center text-xs text-gray-400 mt-2">
-          Credenciais de demonstração:{' '}
-          <span className="font-mono text-gray-600">demo@refashion.com</span>
         </p>
       </div>
     </div>

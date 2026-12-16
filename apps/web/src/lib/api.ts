@@ -17,7 +17,9 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401 && typeof window !== 'undefined') {
+    // No login, 401 é senha errada: redirecionar recarregaria a página e apagaria o aviso.
+    const isLogin = error.config?.url === '/auth/login';
+    if (error.response?.status === 401 && !isLogin && typeof window !== 'undefined') {
       useAuthStore.getState().clearAuth();
       window.location.href = '/login';
     }
