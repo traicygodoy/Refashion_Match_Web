@@ -19,11 +19,12 @@ const EnvSchema = z.object({
 
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
 
-  STORAGE_ENDPOINT: z.string().min(1, 'STORAGE_ENDPOINT é obrigatório'),
-  STORAGE_ACCESS_KEY: z.string().min(1, 'STORAGE_ACCESS_KEY é obrigatório'),
-  STORAGE_SECRET_KEY: z.string().min(1, 'STORAGE_SECRET_KEY é obrigatório'),
-  STORAGE_BUCKET: z.string().min(1, 'STORAGE_BUCKET é obrigatório'),
-  STORAGE_PUBLIC_URL: z.string().min(1, 'STORAGE_PUBLIC_URL é obrigatório'),
+  // Upload de imagens ainda não foi implementado, então o storage é opcional.
+  STORAGE_ENDPOINT: z.string().optional(),
+  STORAGE_ACCESS_KEY: z.string().optional(),
+  STORAGE_SECRET_KEY: z.string().optional(),
+  STORAGE_BUCKET: z.string().optional(),
+  STORAGE_PUBLIC_URL: z.string().optional(),
   STORAGE_REGION: z.string().default('us-east-1'),
 });
 

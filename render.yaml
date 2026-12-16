@@ -1,0 +1,30 @@
+# API no Render (plano gratuito). O banco fica no Neon e o front na Vercel.
+services:
+  - type: web
+    name: refashion-match-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    # --prod=false: com NODE_ENV=production o pnpm pularia as ferramentas de build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm render:build
+    startCommand: node apps/api/dist/main
+    healthCheckPath: /docs
+    envVars:
+      - key: NODE_VERSION
+        value: 22.20.0
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: https://refashion-match-web-web.vercel.app
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 2h
+      - key: SEED_ONLY_IF_EMPTY
+        value: 'true'
+      # Colada no painel do Render, nunca aqui: conexão direta do Neon
+      - key: DATABASE_URL
+        sync: false

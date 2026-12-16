@@ -11,6 +11,7 @@ import {
   NotificationType,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -55,6 +56,16 @@ async function findOrCreateConversation(
 async function main() {
   console.log('\n🌱 Seed de demonstração REfashion Match\n');
 
+  // Em produção o seed roda a cada deploy; sem esta trava ele apagaria swipes e matches.
+  // As notificações são a última etapa, então indicam que o seed anterior terminou.
+  if (
+    process.env['SEED_ONLY_IF_EMPTY'] === 'true' &&
+    (await prisma.notification.count()) > 0
+  ) {
+    console.log('⏭️  Banco já populado, seed ignorado.\n');
+    return;
+  }
+
   // ── 1. ROLES ────────────────────────────────────────────────────────────────
   const roleDescriptions: Record<RoleName, string> = {
     CONSUMER: 'Consumidor que possui roupas para transformação',
@@ -76,7 +87,9 @@ async function main() {
 
   // ── 2. USERS ────────────────────────────────────────────────────────────────
   const demoHash = await bcrypt.hash('Demo@123', 10);
-  const adminHash = await bcrypt.hash('Admin@123', 10);
+  // Sem ADMIN_PASSWORD, a conta admin recebe uma senha aleatória que ninguém conhece.
+  const adminPassword = process.env['ADMIN_PASSWORD'] || randomBytes(24).toString('hex');
+  const adminHash = await bcrypt.hash(adminPassword, 10);
 
   interface UserSeed {
     name: string;
@@ -624,7 +637,7 @@ async function main() {
   console.log('\n✅ Seed concluído!\n');
   console.log('─────────────────────────────────────');
   console.log('📧 demo@refashion.com   → Demo@123');
-  console.log('👤 admin@refashion.com  → Admin@123');
+  console.log('👤 admin@refashion.com  → valor de ADMIN_PASSWORD (aleatória se não definida)');
   console.log('─────────────────────────────────────\n');
 }
 
